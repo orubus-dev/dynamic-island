@@ -211,6 +211,10 @@ private fun AppRoot() {
                 }
             }
 
+            if (key == Screen.DISPLAY.name || key == Screen.SIZE.name) {
+                PlacementPreview(calibrating = key == Screen.SIZE.name)
+            }
+
             AnimatedVisibility(
                 visible = true,
                 enter = slideInVertically { it } + fadeIn(),
