@@ -1,5 +1,6 @@
 package app.orubus.island.ui.screens
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,14 +46,33 @@ import app.orubus.island.core.IslandBus
 import app.orubus.island.core.tr
 import app.orubus.island.data.IslandSettings
 import app.orubus.island.data.SettingsRepo
+import app.orubus.island.island.ISLAND_PAD_DP
 import app.orubus.island.island.rememberHaptic
+import app.orubus.island.ui.CutoutBounds
 import app.orubus.island.ui.Group
 import app.orubus.island.ui.GroupStepSlider
 import app.orubus.island.ui.GroupToggle
 import app.orubus.island.ui.Page
+import app.orubus.island.ui.PillAction
+import app.orubus.island.ui.PlacementOffsets
 import app.orubus.island.ui.Pos
 import app.orubus.island.ui.Tile
 import app.orubus.island.ui.Ui
+import app.orubus.island.ui.cutoutPlacement
+import app.orubus.island.ui.horizontalOffsetRange
+import app.orubus.island.ui.verticalOffsetRange
+
+@Composable
+private fun cameraPlacement(s: IslandSettings): PlacementOffsets? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+    val root = LocalView.current.rootView
+    val cutout = root.rootWindowInsets?.displayCutout ?: return null
+    return cutoutPlacement(
+        root.width, root.height, LocalDensity.current.density, cutout.safeInsetTop,
+        cutout.boundingRects.map { CutoutBounds(it.left, it.top, it.right, it.bottom) },
+        s.width, s.height, ISLAND_PAD_DP, s.notch,
+    )
+}
 
 /**
  * Положение и размер острова: сдвиг по горизонтали, отступ сверху, ширина и высота пустой капсулы.
@@ -62,6 +84,7 @@ fun SizeScreen(onBack: () -> Unit) {
     val s by SettingsRepo.state.collectAsState()
     val original = remember { SettingsRepo.current }
     val haptic = rememberHaptic()
+    val camera = cameraPlacement(s)
 
     DisposableEffect(Unit) {
         IslandBus.calibrating.value = true
@@ -94,14 +117,21 @@ fun SizeScreen(onBack: () -> Unit) {
                 }
             },
         ) {
+            if (camera != null) {
+                PillAction(tr("Выровнять по камере", "Align to camera")) {
+                    haptic()
+                    // Leave the saved capsule height offset intact in notch mode.
+                    set { copy(offsetX = camera.x, offsetY = if (notch) offsetY else camera.y) }
+                }
+            }
             Group {
                 // Камера слева или справа — сдвиньте капсулу к ней; широкие плашки всё равно остаются на экране
                 GroupStepSlider(
-                    Pos.First, Icons.Rounded.SwapHoriz, tr("По горизонтали", "Horizontal"), s.offsetX, -200..200,
+                    Pos.First, Icons.Rounded.SwapHoriz, tr("По горизонтали", "Horizontal"), s.offsetX, horizontalOffsetRange,
                     action = tr("Центр", "Center") to { set { copy(offsetX = 0) } }, color = Tile.Blue,
                 ) { v -> set { copy(offsetX = v) } }
                 if (!s.notch) {
-                    GroupStepSlider(Pos.Middle, Icons.Rounded.SwapVert, tr("Отступ сверху", "Top offset"), s.offsetY, -10..120, color = Tile.Indigo) { v ->
+                    GroupStepSlider(Pos.Middle, Icons.Rounded.SwapVert, tr("Отступ сверху", "Top offset"), s.offsetY, verticalOffsetRange, color = Tile.Indigo) { v ->
                         set { copy(offsetY = v) }
                     }
                 }

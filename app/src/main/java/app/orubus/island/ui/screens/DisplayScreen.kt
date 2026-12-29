@@ -78,7 +78,9 @@ import app.orubus.island.ui.StepperSlider
 import app.orubus.island.ui.Tile
 import app.orubus.island.ui.Ui
 import app.orubus.island.ui.glassCard
+import app.orubus.island.ui.horizontalOffsetRange
 import app.orubus.island.ui.posOf
+import app.orubus.island.ui.verticalOffsetRange
 
 private val bgColors = listOf(
     0xFF000000, 0xFF111114, 0xFF1C1C22, 0xFF26233A, 0xFF1A2238, 0xFF102A2A,
@@ -246,9 +248,11 @@ fun DisplayScreen(onBack: () -> Unit, open: (app.orubus.island.ui.Screen) -> Uni
         // ── POSITION ──
         SectionLabel(tr("Положение", "Position"))
         Column(Modifier.fillMaxWidth().glassCard(RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 14.dp)) {
-            StepperSlider(tr("По горизонтали", "Horizontal"), s.offsetX, -200..200, "dp") { v -> SettingsRepo.update { copy(offsetX = v) } }
-            Spacer(Modifier.height(6.dp))
-            StepperSlider(tr("По вертикали", "Vertical"), s.offsetY, 0..120, "dp") { v -> SettingsRepo.update { copy(offsetY = v) } }
+            StepperSlider(tr("По горизонтали", "Horizontal"), s.offsetX, horizontalOffsetRange, "dp") { v -> SettingsRepo.update { copy(offsetX = v) } }
+            if (!s.notch) {
+                Spacer(Modifier.height(6.dp))
+                StepperSlider(tr("По вертикали", "Vertical"), s.offsetY, verticalOffsetRange, "dp") { v -> SettingsRepo.update { copy(offsetY = v) } }
+            }
             Text(
                 tr("Живая подгонка — в «Калибровке»", "Live calibration lives in \"Calibration\""),
                 color = Ui.Sub, fontSize = 12.sp,
