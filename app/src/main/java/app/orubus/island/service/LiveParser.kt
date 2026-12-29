@@ -36,7 +36,7 @@ object LiveParser {
     /** Что нашлось в раскладке уведомления: тексты по порядку и маленькая картинка (значок манёвра). */
     private class Remote(val texts: List<String>, val image: Bitmap?, val note: String)
 
-    private val distance = Regex("""(\d{1,3}(?:[.,]\d{1,2})?)\s?(км|метров|метра|м|km|mi|ft|m)\.?(?!\p{L})""", RegexOption.IGNORE_CASE)
+    private val distance = NavDistance.pattern
     private val clock = Regex("""\b\d{1,2}:\d{2}\b""")
     private val minutes = Regex("""\b\d{1,3}\s?(мин|ч|min|h)\b""", RegexOption.IGNORE_CASE)
 
@@ -131,7 +131,7 @@ object LiveParser {
         return null
     }
 
-    private fun normalize(s: String) = units(s.trim().trimEnd('.').replace(Regex("""\s+"""), " "))
+    private fun normalize(s: String) = units(s.trim().trimEnd('.').replace(Regex("""[\s\u00a0\u202f]+"""), " "))
 
     private val ruUnit = Regex("""(\d+)(?:,(\d+))?\s?(км|метров|метра|мин|м|ч)\.?(?!\p{L})""")
 
@@ -156,7 +156,7 @@ object LiveParser {
         val joined = texts.joinToString(" ")
         val time = clock.find(joined)?.value
         val min = minutes.find(joined)?.value
-        return listOfNotNull(time?.let { tr("Прибытие в $it", "Arrive $it") }, min?.replace(Regex("""\s+"""), " ")?.let(::units))
+        return listOfNotNull(time?.let { tr("Прибытие в $it", "Arrive $it") }, min?.replace(Regex("""[\s\u00a0\u202f]+"""), " ")?.let(::units))
             .takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 

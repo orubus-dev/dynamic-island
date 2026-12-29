@@ -130,7 +130,7 @@ object NavScreenParser {
 
     private val number = Regex("""^\d{1,4}(?:[.,]\d{1,2})?$""")
     private val unit = Regex("""^(км|м|мин|ч|km|m|mi|ft|min|h)\.?$""", RegexOption.IGNORE_CASE)
-    private val distanceRe = Regex("""^\d{1,4}(?:[.,]\d{1,2})?\s?(км|м|km|m|mi|ft)\.?$""", RegexOption.IGNORE_CASE)
+    private val distanceRe = NavDistance.pattern
     private val clock = Regex("""^\d{1,2}:\d{2}$""")
     private val minutes = Regex("""^\d{1,3}\s?(мин|min)\.?$""", RegexOption.IGNORE_CASE)
     private val hours = Regex("""^\d{1,3}\s?(ч|h)\.?(\s?\d{1,2}\s?(мин|min)\.?)?$""", RegexOption.IGNORE_CASE)
@@ -140,7 +140,7 @@ object NavScreenParser {
     )
 
     fun parse(raw: List<ScreenItem>): Result {
-        val items = raw.map { it.copy(text = it.text.replace(' ', ' ').trim()) }.filter { it.text.isNotEmpty() || it.image }
+        val items = raw.map { it.copy(text = it.text.replace(' ', ' ').replace('\u202f', ' ').trim()) }.filter { it.text.isNotEmpty() || it.image }
         val texts = items.filter { it.text.isNotEmpty() }
         // «12» и «км» часто лежат отдельно: рядом в строке или одно под другим — склеиваем
         val joined = texts.filter { unit.matches(it.text) }.mapNotNull { u ->
@@ -316,7 +316,7 @@ class NavScreenReader(private val service: AccessibilityService, private val sco
         val r = NavScreenParser.parse(items)
         LiveDebug.recordScreen(service, pkg, items, r)
 
-        val meters = r.distance?.let(::meters) ?: -1.0
+        val meters = r.distance?.let(NavDistance::meters) ?: -1.0
         val newManeuver = r.street != lastStreet || (meters > 0 && lastMeters > 0 && meters > lastMeters * 1.3)
         lastStreet = r.street
         lastMeters = meters
@@ -400,14 +400,4 @@ class NavScreenReader(private val service: AccessibilityService, private val sco
         }
     }
 
-    private fun meters(d: String): Double {
-        val m = Regex("""(\d+(?:[.,]\d+)?)\s?(км|km|м|m|mi|ft)""", RegexOption.IGNORE_CASE).find(d) ?: return -1.0
-        val v = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return -1.0
-        return when (m.groupValues[2].lowercase()) {
-            "км", "km" -> v * 1000
-            "mi" -> v * 1609
-            "ft" -> v * 0.3048
-            else -> v
-        }
-    }
 }
